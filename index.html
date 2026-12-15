@@ -3,150 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chuyển đổi tọa độ WGS84 và VN-2000</title>
-<meta name="claude:search" content="Công cụ chuyển đổi hai chiều giữa tọa độ WGS84 (GPS, Google Maps) và hệ tọa độ phẳng VN-2000 theo kinh tuyến trục của tỉnh, thành. Dán một hoặc nhiều điểm, nhận bảng kết quả, xem trên Google Maps và chép sang Excel.">
+<title>Công cụ tọa độ VN-2000</title>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light;--bg:#eef2ee;--card:#fff;--ink:#17332b;--mute:#52685f;--line:#b9c9c0;--acc:#c2410c;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1d19;--card:#172a24;--ink:#e3eee8;--mute:#9cb3a9;--line:#36514686;--acc:#fb8c4e;--on:#1b0d04}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0f1d19;--card:#172a24;--ink:#e3eee8;--mute:#9cb3a9;--line:#36514686;--acc:#fb8c4e;--on:#1b0d04}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'Be Vietnam Pro',system-ui,sans-serif}
-main{max-width:720px;margin:auto;padding:24px 16px}
-h1{font-size:1.6rem;line-height:1.25;margin:0 0 6px}
-p{color:var(--mute);margin:0 0 16px}
-label{display:block;font-weight:600;margin:14px 0 4px}
-select,input,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 10px;width:100%}
-textarea{min-height:120px;resize:vertical}
-.row{display:flex;gap:10px}.row>div{flex:1;min-width:0}
-button{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700;cursor:pointer;margin-top:14px}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.scroll{overflow-x:auto;margin-top:18px;background:var(--card);border-radius:6px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}
-#msg{color:var(--acc);margin:8px 0 0}
-small{display:block;color:var(--mute);margin-top:20px}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-<h1>Chuyển đổi tọa độ WGS84 và VN-2000</h1>
-<p>Mỗi điểm một dòng, có thể thêm tên điểm ở đầu dòng.</p>
-<label for="dir">Chiều chuyển đổi</label>
-<select id="dir"><option value="f">WGS84 sang VN-2000</option><option value="r">VN-2000 sang WGS84</option></select>
-<label for="tinh">Tỉnh, thành (sau sáp nhập)</label>
-<select id="tinh"></select>
-<div class="row">
-<div><label for="ktt">Kinh tuyến trục (độ)</label><input id="ktt" inputmode="decimal"></div>
-<div><label for="mui">Múi chiếu</label><select id="mui"><option value="0.9999">3°</option><option value="0.9996">6°</option></select></div>
+<h1>Công cụ tọa độ VN-2000</h1>
+<p>Chọn công cụ bạn cần.</p>
+<div class="cards">
+<a class="card" href="chuyen-doi.html"><b>Chuyển đổi tọa độ</b><span>WGS84 sang VN-2000 và ngược lại, xem điểm trên Google Maps.</span></a>
+<a class="card" href="dien-tich.html"><b>Tính diện tích</b><span>Tính diện tích, chu vi thửa đất từ file đo TXT, CSV.</span></a>
 </div>
-<label for="in" id="lab">Vĩ độ, kinh độ</label>
-<textarea id="in" spellcheck="false">10.776889, 106.700806
-Mốc A, 10°46'36.8"N 106°42'02.9"E</textarea>
-<button id="go">Chuyển đổi</button>
-<div id="msg" role="status"></div>
-<div class="scroll"><table><thead><tr><th>Điểm</th><th id="h1">X (Bắc), m</th><th id="h2">Y (Đông), m</th></tr></thead><tbody id="out"></tbody></table></div>
-<p id="hint" style="margin:14px 0 6px">Chạm vào tên điểm để xem trên bản đồ.</p>
-<p id="blocked" hidden>Trang xem trước này không cho nhúng Google Maps. Hãy dùng liên kết bên dưới.</p>
-<iframe id="map" title="Google Maps" loading="lazy" style="width:100%;height:360px;border:0;border-radius:6px" hidden></iframe>
-<a id="open" target="_blank" rel="noopener" style="color:var(--acc)" hidden>Mở trong Google Maps</a>
-<button id="copy">Chép kết quả</button>
-<textarea id="tsv" hidden readonly aria-label="Kết quả để chép"></textarea>
-<small>Dùng bộ 7 tham số của Bộ TN&MT (Quyết định 05/2007) và kinh tuyến trục theo tỉnh mới. Bản đồ, hồ sơ cũ có thể dùng kinh tuyến trục của tỉnh cũ: hãy nhập trực tiếp (ví dụ 105.5 cho 105°30′). Độ cao coi như bằng 0. Kết quả để tham khảo; hãy kiểm tra với điểm khống chế đã biết trước khi dùng cho đo đạc pháp lý.</small>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
-<script>
-const $=id=>document.getElementById(id);
-const T="TP. Hồ Chí Minh:105.75,TP. Hà Nội:105,TP. Đà Nẵng:107.75,TP. Hải Phòng:105.75,TP. Cần Thơ:105,TP. Huế:107,An Giang:104.75,Bắc Ninh:107,Cà Mau:104.5,Cao Bằng:105.75,Đắk Lắk:108.5,Điện Biên:103,Đồng Nai:107.75,Đồng Tháp:105,Gia Lai:108.25,Hà Tĩnh:105.5,Hưng Yên:105.5,Khánh Hòa:108.25,Lai Châu:104.75,Lạng Sơn:107.25,Lào Cai:104.75,Lâm Đồng:107.75,Nghệ An:104.75,Ninh Bình:105,Phú Thọ:104.75,Quảng Ngãi:108,Quảng Ninh:107.75,Quảng Trị:106,Sơn La:104,Tây Ninh:105.75,Thái Nguyên:106.5,Thanh Hóa:105,Tuyên Quang:106,Vĩnh Long:105.5".split(",").map(s=>s.split(":"));
-T.forEach(([n,k])=>$("tinh").add(new Option(n,k)));
-$("tinh").onchange=()=>{$("mui").value="0.9999";$("ktt").value=$("tinh").value;run()};
-$("mui").onchange=()=>{const v=+$("ktt").value;$("ktt").value=$("mui").value==="0.9996"?(v<108?105:111):$("tinh").value;run()};
-const rev=()=>$("dir").value==="r";
-function parse(line){
-  let a,b,name="";
-  if(!rev()&&line.includes("°")){
-    const re=/(\d+)\s*°\s*(\d+)\s*['’′]\s*(\d+(?:\.\d+)?)\s*(?:"|”|″|'')?\s*([NSEW])?/gi;
-    const m=[...line.matchAll(re)];
-    if(m.length!==2||m.some(x=>+x[2]>=60||+x[3]>=60))return null;
-    [a,b]=m.map(x=>(+x[1]+x[2]/60+x[3]/3600)*(/[SW]/i.test(x[4]||"")?-1:1));
-    name=line.slice(0,m[0].index);
-  }else{
-    const m=line.match(/^(?:(.*?)[,;\s]+)??(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
-    if(!m)return null;
-    name=m[1]||"";a=+m[2];b=+m[3];
-  }
-  if(rev()){
-    if(a<b)[a,b]=[b,a];
-    if(a<700000||a>2700000||b<100000||b>900000)return null;
-  }else{
-    if(a>90)[a,b]=[b,a];
-    if(a<7||a>24||b<100||b>118)return null;
-  }
-  return{name:name.replace(/[,;:\s]+$/,""),a,b};
-}
-function show(p){
-  const q=p.lat.toFixed(7)+","+p.lon.toFixed(7);
-  $("map").src="https://maps.google.com/maps?q="+q+"&z=17&t=k&output=embed";
-  $("open").href="https://www.google.com/maps/search/?api=1&query="+q;
-  $("open").hidden=false;$("map").hidden=!$("blocked").hidden;
-}
-function run(){
-  $("map").hidden=$("open").hidden=true;
-  $("out").textContent="";$("tsv").hidden=true;$("msg").textContent="";
-  const k=+$("ktt").value.replace(",",".");
-  let rows=[["Điểm",$("h1").textContent,$("h2").textContent].join("\t")],bad=[],far=false,n=0;
-  if(!window.proj4){$("msg").textContent="Không tải được thư viện tính toán. Hãy tải lại trang.";return}
-  if(!(k>=100&&k<=118)){$("msg").textContent="Nhập kinh tuyến trục từ 100 đến 118 độ.";return}
-  const vn=`+proj=tmerc +lat_0=0 +lon_0=${k} +k=${$("mui").value} +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=-191.90441429,-39.30318279,-111.45032835,0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs`;
-  $("in").value.split("\n").forEach((l,i)=>{
-    if(!l.trim())return;
-    const p=parse(l.trim());
-    if(!p){bad.push(i+1);return}
-    n++;
-    let c,g;
-    if(rev()){
-      const [lon,lat]=proj4(vn,"WGS84",[p.b,p.a]);
-      g={lat,lon};c=[lat.toFixed(8),lon.toFixed(8)];
-    }else{
-      const [y,x]=proj4("WGS84",vn,[p.b,p.a]);
-      g={lat:p.a,lon:p.b};c=[x.toFixed(3),y.toFixed(3)];
-    }
-    if(Math.abs(g.lon-k)>3||g.lat<7||g.lat>24)far=true;
-    c.unshift(p.name||"Điểm "+n);
-    const tr=$("out").insertRow();
-    c.forEach(v=>tr.insertCell().textContent=v);
-    const btn=document.createElement("button");
-    btn.textContent=c[0];btn.style.cssText="margin:0;width:auto;padding:2px 8px";
-    btn.onclick=()=>show(g);
-    tr.cells[0].replaceChildren(btn);
-    if(n===1)show(g);
-    rows.push(c.join("\t"));
-  });
-  $("tsv").value=rows.join("\n");
-  const e=[];
-  if(bad.length)e.push("Không đọc được dòng "+bad.join(", ")+". Dùng dạng: "+(rev()?"1191941.056, 603786.984":"10.7769, 106.7008")+" (dấu chấm thập phân).");
-  if(far)e.push("Có điểm cách kinh tuyến trục hơn 3°, hãy kiểm tra tỉnh đã chọn.");
-  $("msg").textContent=e.join(" ");
-}
-$("go").onclick=run;
-document.addEventListener("securitypolicyviolation",e=>{
-  if(/frame|child/.test(e.effectiveDirective)){$("blocked").hidden=false;$("map").hidden=true}
-});
-$("dir").onchange=()=>{
-  const v=rev();
-  $("lab").textContent=v?"X (Bắc), Y (Đông), đơn vị mét":"Vĩ độ, kinh độ";
-  $("h1").textContent=v?"Vĩ độ":"X (Bắc), m";
-  $("h2").textContent=v?"Kinh độ":"Y (Đông), m";
-  $("in").value=v?"1191941.056, 603786.984":"10.776889, 106.700806";
-  run();
-};
-$("copy").onclick=async()=>{
-  run();
-  try{await navigator.clipboard.writeText($("tsv").value);$("msg").textContent+=" Đã chép kết quả."}
-  catch(e){$("tsv").hidden=false;$("tsv").select();$("msg").textContent+=" Hãy chép nội dung trong ô bên dưới."}
-};
-$("ktt").value=$("tinh").value;run();
-</script>
 </body>
 </html>

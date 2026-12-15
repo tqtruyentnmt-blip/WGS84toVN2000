@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tính diện tích từ file đo</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a class="top" href="index.html">← Trang chủ</a>
+<h1>Tính diện tích từ file đo</h1>
+<div id="settings"></div>
+<p>File TXT hoặc CSV, mỗi dòng: tên điểm, X, Y (VN-2000) hoặc tên điểm, vĩ độ, kinh độ. Các điểm xếp theo thứ tự đi quanh thửa. Kinh tuyến trục và múi chiếu phải đúng với khu vực đo.</p>
+<input type="file" id="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Chọn file đo">
+<label for="pts">Hoặc dán dữ liệu</label>
+<textarea id="pts" spellcheck="false">M1, 1191900.000, 603700.000
+M2, 1191900.000, 603750.000
+M3, 1191880.000, 603750.000
+M4, 1191880.000, 603700.000</textarea>
+<label for="order">Thứ tự nối (để trống nếu nối theo thứ tự trong file)</label>
+<input id="order" placeholder="Ví dụ: M1 M3 M2 M4">
+<button id="calc">Tính diện tích</button>
+<div id="res" role="status" style="margin-top:12px;font-weight:600;white-space:pre-line"></div>
+<svg id="plot" viewBox="0 0 320 240" role="img" aria-label="Sơ đồ thửa đất" style="width:100%;margin-top:12px;background:var(--card);border-radius:6px"></svg>
+<h2 style="font-size:1.1rem;margin:20px 0 6px">Xem trên Google Maps</h2>
+<div id="gmap" style="height:380px;border-radius:6px" hidden></div>
+<iframe id="gfb" title="Google Maps" loading="lazy" style="width:100%;height:380px;border:0;border-radius:6px" hidden></iframe>
+<p id="gnote" style="margin-top:8px"></p>
+<label for="gkey">Khóa Google Maps API (để vẽ ranh thửa lên bản đồ)</label>
+<input id="gkey" placeholder="Dán khóa API, chỉ lưu trong trình duyệt của bạn" autocomplete="off">
+<div class="row"><div><button id="gsave">Lưu khóa và vẽ</button></div><div><button id="kml">Tải file KML</button></div></div>
+<div class="scroll"><table><thead><tr><th>Cạnh</th><th>Dài, m</th></tr></thead><tbody id="edges"></tbody></table></div>
+
+<small>Dùng bộ 7 tham số của Bộ TN&MT (Quyết định 05/2007) và kinh tuyến trục theo tỉnh mới. Bản đồ, hồ sơ cũ có thể dùng kinh tuyến trục của tỉnh cũ: hãy nhập trực tiếp (ví dụ 105.5 cho 105°30′). Độ cao coi như bằng 0. Kết quả để tham khảo; hãy kiểm tra với điểm khống chế đã biết trước khi dùng cho đo đạc pháp lý.</small>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<script src="common.js"></script>
+<script>
+const inX=v=>v>=700000&&v<=2700000, inY=v=>v>=100000&&v<=900000, inLat=v=>v>=7&&v<=24, inLon=v=>v>=100&&v<=118;
+function point(line){
+  let t=/[;\t]/.test(line)?line.split(/[;\t]/).map(v=>v.trim().replace(/^(-?\d+),(\d+)$/,"$1.$2")):line.split(/[\s,]+/);
+  t=t.filter(v=>v!=="");
+  for(let i=0;i<t.length-1;i++){
+    const a=Number(t[i]),b=Number(t[i+1]),name=t.slice(0,i).join(" ");
+    if(inX(a)&&inY(b))return{name,x:a,y:b};
+    if(inY(a)&&inX(b))return{name,x:b,y:a};
+    const geo=inLat(a)&&inLon(b)?[a,b]:inLon(a)&&inLat(b)?[b,a]:null;
+    if(geo){
+      const vn=vnProj();
+      if(!vn||!window.proj4)return null;
+      const [y,x]=proj4("WGS84",vn,[geo[1],geo[0]]);
+      return{name,x,y};
+    }
+  }
+  return null;
+}
+const cross=(a,b,c)=>(b.y-a.y)*(c.x-a.x)-(b.x-a.x)*(c.y-a.y);
+const hit=(a,b,c,d)=>cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0;
+function area(){
+  $("edges").textContent="";$("plot").innerHTML="";
+  const P=[],bad=[];
+  $("pts").value.split(/\r?\n/).forEach((l,i)=>{
+    if(!l.trim())return;
+    const p=point(l.trim());
+    if(p){p.name=p.name||String(P.length+1);P.push(p)}else bad.push(i+1);
+  });
+  const f=P[0],z=P[P.length-1];
+  if(P.length>1&&Math.hypot(f.x-z.x,f.y-z.y)<0.001)P.pop();
+  const names=$("order").value.split(/[\s,;>]+|–/).filter(v=>v&&v!=="-");
+  if(names.length){
+    const map=new Map(P.map(p=>[p.name,p])),miss=names.filter(v=>!map.has(v));
+    if(map.size<P.length){$("res").textContent="Có tên điểm bị trùng trong dữ liệu, hãy đặt lại tên.";return}
+    if(miss.length){$("res").textContent="Không tìm thấy điểm: "+miss.join(", ");return}
+    if(names.length>1&&names[0]===names[names.length-1])names.pop();
+    if(new Set(names).size<names.length){$("res").textContent="Một điểm bị lặp trong thứ tự nối.";return}
+    P.splice(0,P.length,...names.map(v=>map.get(v)));
+  }
+  if(P.length<3){$("res").textContent="Cần ít nhất 3 điểm hợp lệ.";return}
+  const n=P.length,o=P[0];let S=0,C=0,cut=false;
+  P.forEach((a,i)=>{
+    const b=P[(i+1)%n],d=Math.hypot(b.x-a.x,b.y-a.y);
+    S+=(a.y-o.y)*(b.x-o.x)-(b.y-o.y)*(a.x-o.x);C+=d;
+    const tr=$("edges").insertRow();
+    [a.name+" – "+b.name,d.toFixed(3)].forEach(v=>tr.insertCell().textContent=v);
+    for(let j=i+2;j<n;j++)if(hit(a,b,P[j],P[(j+1)%n]))cut=true;
+  });
+  S=Math.abs(S)/2;
+  let msg=`Diện tích: ${S.toFixed(2)} m² (${(S/10000).toFixed(4)} ha)\nChu vi: ${C.toFixed(2)} m, ${n} đỉnh\nThứ tự: ${P.map(p=>p.name).join(" → ")}`;
+  if(bad.length)msg+=`\nBỏ qua ${bad.length} dòng không đọc được (dòng ${bad.slice(0,10).join(", ")}). Hãy kiểm tra, thiếu đỉnh sẽ làm sai diện tích.`;
+  if(cut)msg+="\nCảnh báo: các cạnh cắt nhau, hãy sắp lại thứ tự điểm. Diện tích trên không đúng.";
+  $("res").textContent=msg;LP=P;drawMap();
+  const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),y0=Math.min(...ys);
+  const m=Math.min(280/(Math.max(...ys)-y0||1),200/(Math.max(...xs)-x0||1));
+  const q=P.map(p=>[20+(p.y-y0)*m,220-(p.x-x0)*m]);
+  $("plot").innerHTML=`<polygon points="${q.join(" ")}" fill="none" stroke="var(--acc)" stroke-width="2"/>`+q.map(c=>`<circle cx="${c[0]}" cy="${c[1]}" r="3" fill="var(--ink)"/>`).join("");
+}
+$("calc").onclick=area;
+$("file").onchange=async()=>{const f=$("file").files[0];if(f){$("pts").value=await f.text();area()}};
+initSettings(area);initSettings(area);
+let LP=[],gmap=null,gpoly=null,gmk=[],gload=null;
+const geo=p=>{const vn=vnProj();if(!vn||!window.proj4)return null;const [lon,lat]=proj4(vn,"WGS84",[p.y,p.x]);return{lat,lon,name:p.name}};
+const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+function gnote(t){$("gnote").textContent=t}
+function loadG(key){
+  if(window.google&&google.maps)return Promise.resolve();
+  if(!gload)gload=new Promise((ok,no)=>{
+    window.gmInit=ok;window.gm_authFailure=()=>{gnote("Khóa API không hợp lệ hoặc chưa được phép dùng Maps JavaScript API.");no()};
+    const e=document.createElement("script");
+    e.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(key)+"&callback=gmInit";
+    e.onerror=no;document.head.appendChild(e);
+  });
+  return gload;
+}
+async function drawMap(){
+  const G=LP.map(geo);
+  if(!G.length||G.some(g=>!g))return;
+  const key=($("gkey").value||"").trim();
+  if(key){
+    try{
+      await loadG(key);
+      $("gfb").hidden=true;$("gmap").hidden=false;
+      const B=new google.maps.LatLngBounds(),path=G.map(g=>({lat:g.lat,lng:g.lon}));
+      gmap=gmap||new google.maps.Map($("gmap"),{mapTypeId:"hybrid",streetViewControl:false});
+      if(gpoly)gpoly.setMap(null);gmk.forEach(m=>m.setMap(null));
+      gpoly=new google.maps.Polygon({paths:path,map:gmap,strokeColor:"#fb8c4e",strokeWeight:2,fillColor:"#fb8c4e",fillOpacity:.25});
+      gmk=G.map(g=>new google.maps.Marker({position:{lat:g.lat,lng:g.lon},map:gmap,label:{text:g.name,color:"#fff",fontSize:"12px"}}));
+      path.forEach(p=>B.extend(p));gmap.fitBounds(B);
+      gnote("Ranh thửa vẽ theo tọa độ VN-2000 đã chuyển sang WGS84.");
+      return;
+    }catch(e){}
+  }
+  const c={lat:G.reduce((a,g)=>a+g.lat,0)/G.length,lon:G.reduce((a,g)=>a+g.lon,0)/G.length};
+  $("gmap").hidden=true;$("gfb").hidden=false;
+  $("gfb").src="https://maps.google.com/maps?q="+c.lat.toFixed(7)+","+c.lon.toFixed(7)+"&z=18&t=k&output=embed";
+  if(!key)gnote("Chưa có khóa API nên bản đồ chỉ hiện vị trí giữa thửa. Dán khóa để vẽ ranh, hoặc tải file KML mở bằng Google Earth, Google My Maps.");
+}
+$("gsave").onclick=()=>{store("gkey",$("gkey").value.trim());drawMap()};
+$("kml").onclick=()=>{
+  const G=LP.map(geo);
+  if(!G.length||G.some(g=>!g)){gnote("Hãy tính diện tích trước khi tải KML.");return}
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const ring=G.concat([G[0]]).map(g=>g.lon.toFixed(8)+","+g.lat.toFixed(8)+",0").join(" ");
+  const k='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>Thửa đất</name><Style><LineStyle><color>ff4e8cfb</color><width>2</width></LineStyle><PolyStyle><color>554e8cfb</color></PolyStyle></Style><Polygon><outerBoundaryIs><LinearRing><coordinates>'+ring+'</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>'+G.map(g=>'<Placemark><name>'+esc(g.name)+'</name><Point><coordinates>'+g.lon.toFixed(8)+","+g.lat.toFixed(8)+',0</coordinates></Point></Placemark>').join("")+'</Document></kml>';
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([k],{type:"application/vnd.google-earth.kml+xml"}));
+  a.download="thua-dat.kml";document.body.appendChild(a);a.click();a.remove();
+};
+$("gkey").value=store("gkey")||"";
+area();
+</script>
+</body>
+</html>
