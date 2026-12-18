@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đổi số tờ bản đồ cũ và mới</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<a class="top" href="index.html">← Trang chủ</a>
+<h1>Đổi số tờ bản đồ cũ và mới</h1>
+<p>Đổi giữa xã cũ, tờ cũ và xã mới, tờ mới theo bảng đối chiếu của địa phương.</p>
+<label for="dir">Chiều chuyển đổi</label>
+<select id="dir"><option value="f">Xã cũ, tờ cũ sang xã mới, tờ mới</option><option value="r">Xã mới, tờ mới sang xã cũ, tờ cũ</option></select>
+<label for="q" id="qlab">Cần tra (mỗi dòng: xã cũ, tờ cũ)</label>
+<textarea id="q" spellcheck="false">Xã Mẫu 1, 5
+Xã Mẫu 2</textarea>
+<button id="go">Tra cứu</button>
+<div id="msg" role="status" style="margin-top:8px;color:var(--acc)"></div>
+<div class="scroll"><table><thead><tr><th>Cần tra</th><th id="h1">Xã mới</th><th id="h2">Tờ mới</th></tr></thead><tbody id="out"></tbody></table></div>
+<button id="copy">Chép kết quả</button>
+<h2 style="font-size:1.1rem;margin:24px 0 6px">Bảng đối chiếu của địa phương</h2>
+<p>Mỗi dòng: xã cũ, tờ cũ, xã mới, tờ mới (ngăn cách bằng dấu phẩy, chấm phẩy hoặc Tab, dán được từ Excel). Dòng tiêu đề tự bỏ qua. Mặc định công cụ đọc file <b>du-lieu/to-ban-do.csv</b> trên trang. Dán hoặc chọn file ở đây chỉ để thử trên máy bạn.</p>
+<input type="file" id="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Chọn file bảng đối chiếu">
+<textarea id="map" spellcheck="false" style="min-height:160px">Xã Mẫu 1, 5, Xã Mới X, 12
+Xã Mẫu 1, 6, Xã Mới X, 13
+Xã Mẫu 2, 1, Xã Mới X, 20
+Xã Mẫu 2, 2, Xã Mới Y, 3
+Xã Mẫu 2, 2, Xã Mới X, 21</textarea>
+<div class="row"><div><button id="save">Lưu bảng dán</button></div><div><button id="clear">Dùng lại dữ liệu của trang</button></div></div>
+<div id="info" style="margin-top:8px;color:var(--mute)"></div>
+<small>Dữ liệu đối chiếu do cơ quan đăng ký đất đai hoặc sở nông nghiệp và môi trường của địa phương ban hành, mỗi nơi một cách đánh số lại. Công cụ này chỉ tra trong bảng bạn cung cấp, không tự suy ra số tờ. Hãy xác nhận kết quả với văn phòng đăng ký đất đai trước khi dùng cho hồ sơ pháp lý.</small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DATA_FILE="du-lieu/to-ban-do.csv";
+const rev=()=>$("dir").value==="r";
+const norm=t=>String(t).toLowerCase().replace(/\s+/g," ").trim();
+const bare=t=>norm(t).replace(/^(xã|phường|thị trấn|tt\.?|p\.?|x\.?|đặc khu)\s+/,"");
+const sheet=t=>{t=norm(t).replace(/^(tờ|to|số)\s*(bản đồ)?\s*(số)?\s*/,"").replace(/\s+/g,"");return/^\d+$/.test(t)?String(+t):t};
+const split=l=>l.split(/[\t;,]/).map(v=>v.trim());
+const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):v===null?localStorage.removeItem(k):(localStorage.setItem(k,v),true)}catch(e){return false}};
+let rows=[],idx={},lastTsv="";
+function setRows(text,source){
+  rows=[];let skip=0;
+  text.split(/\r?\n/).forEach(l=>{
+    if(!l.trim())return;
+    const f=split(l);
+    if(f.length<4||!/\d/.test(f[1])||!/\d/.test(f[3])){skip++;return}
+    rows.push({oc:f[0],os:f[1],nc:f[2],ns:f[3]});
+  });
+  idx={};
+  for(const d of ["oc","nc"]){
+    const full=new Map(),b=new Map();
+    rows.forEach(r=>{
+      for(const [m,k] of [[full,norm(r[d])],[b,bare(r[d])]]){if(!m.has(k))m.set(k,[]);m.get(k).push(r)}
+    });
+    idx[d]={full,b};
+  }
+  $("info").textContent=source+": "+rows.length+" dòng đối chiếu"+(skip?", bỏ qua "+skip+" dòng không đọc được (hoặc tiêu đề)":"")+".";
+}
+function look(commune,sh){
+  const d=rev()?"nc":"oc",sk=rev()?"ns":"os",x=idx[d];
+  let base=x.full.get(norm(commune));
+  if(!base){
+    const b=x.b.get(bare(commune))||[];
+    if(new Set(b.map(r=>norm(r[d]))).size===1)base=b;
+  }
+  base=base||[];
+  return sh===""?base:base.filter(r=>sheet(r[sk])===sheet(sh));
+}
+function run(){
+  $("out").textContent="";$("msg").textContent="";
+  const miss=[],tsv=[[$("h1").textContent,$("h2").textContent].join("\t")];
+  $("q").value.split(/\r?\n/).forEach((l,i)=>{
+    if(!l.trim())return;
+    const f=split(l.trim()),m=look(f[0],f[1]||"");
+    if(!m.length)miss.push(i+1);
+    (m.length?m:[null]).forEach((r,j)=>{
+      const tr=$("out").insertRow();
+      const res=r?(rev()?[r.oc,r.os]:[r.nc,r.ns]):["Không có trong bảng",""];
+      [j===0?l.trim():"",res[0],res[1]].forEach(v=>tr.insertCell().textContent=v);
+      if(r)tsv.push([l.trim(),res[0],res[1]].join("\t"));
+    });
+  });
+  lastTsv=tsv.join("\n");
+  if(!rows.length)$("msg").textContent="Chưa có bảng đối chiếu hợp lệ.";
+  else if(miss.length)$("msg").textContent="Không tìm thấy dòng "+miss.join(", ")+". Kiểm tra lại tên xã và số tờ.";
+}
+async function useSite(){
+  try{
+    const r=await fetch(DATA_FILE,{cache:"no-cache"});
+    if(!r.ok)throw 0;
+    setRows(await r.text(),"Dữ liệu của trang ("+DATA_FILE+")");
+    $("map").value="";
+  }catch(e){
+    setRows($("map").value,"Chưa có file "+DATA_FILE+", đang dùng dữ liệu mẫu");
+  }
+  run();
+}
+$("dir").onchange=()=>{
+  const v=rev();
+  $("qlab").textContent=v?"Cần tra (mỗi dòng: xã mới, tờ mới)":"Cần tra (mỗi dòng: xã cũ, tờ cũ)";
+  $("h1").textContent=v?"Xã cũ":"Xã mới";$("h2").textContent=v?"Tờ cũ":"Tờ mới";
+  $("q").value=v?"Xã Mới X, 12\nXã Mới Y":"Xã Mẫu 1, 5\nXã Mẫu 2";
+  run();
+};
+$("go").onclick=run;
+$("save").onclick=()=>{
+  setRows($("map").value,"Bảng bạn dán");
+  const ok=store("tobd",$("map").value);
+  $("info").textContent+=ok?" Đã lưu trong trình duyệt này.":" Không lưu được (dữ liệu quá lớn), sẽ mất khi tải lại trang.";
+  run();
+};
+$("clear").onclick=()=>{store("tobd",null);useSite()};
+$("file").onchange=async()=>{
+  const f=$("file").files[0];
+  if(f){setRows(await f.text(),"File "+f.name+" (chỉ dùng lần này)");run()}
+};
+$("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(lastTsv);$("msg").textContent="Đã chép kết quả."}
+  catch(e){$("msg").textContent="Trình duyệt không cho chép tự động."}
+};
+const saved=store("tobd");
+if(saved){$("map").value=saved;setRows(saved,"Bảng đã lưu trong trình duyệt");run()}else useSite();
+</script>
+</body>
+</html>
