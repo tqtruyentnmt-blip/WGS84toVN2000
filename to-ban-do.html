@@ -6,43 +6,59 @@
 <title>Đổi số tờ bản đồ cũ và mới</title>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+main{--blue:#3b82d6}
+.lab{font-size:.85rem;color:var(--mute);font-weight:400;margin:22px 0 6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{margin:0;height:48px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--mute);font-weight:600}
+.seg button[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.cb{position:relative}
+.cb input{height:54px;padding:0 84px 0 18px;border-radius:4px}
+.cb input:focus{outline:none;border:2px solid var(--ink);padding-left:17px}
+.cb input::-webkit-calendar-picker-indicator{display:none!important}
+.cb button{position:absolute;top:0;height:54px;margin:0;width:40px;padding:0;background:none;border:0;color:var(--mute);font-size:1.1rem;line-height:1}
+.cb .clr{right:38px}.cb .car{right:0}
+.ro{min-height:46px;padding:11px 14px;border:1px solid var(--line);border-radius:4px;background:color-mix(in srgb,var(--card) 60%,transparent);color:var(--ink)}
+.ro:empty::before{content:"—";color:var(--mute)}
+#msg{margin-top:12px;color:var(--acc)}
+details{margin-top:28px}summary{cursor:pointer;font-weight:600}
+</style>
 </head>
 <body>
 <main>
 <a class="top" href="index.html">← Trang chủ</a>
 <h1>Đổi số tờ bản đồ cũ và mới</h1>
-<p>Đổi giữa xã cũ, tờ cũ và xã mới, tờ mới theo bảng đối chiếu của địa phương.</p>
-<label for="dir">Chiều chuyển đổi</label>
-<select id="dir"><option value="f">Xã cũ, tờ cũ sang xã mới, tờ mới</option><option value="r">Xã mới, tờ mới sang xã cũ, tờ cũ</option></select>
-<label for="q" id="qlab">Cần tra (mỗi dòng: xã cũ, tờ cũ)</label>
-<textarea id="q" spellcheck="false">Xã Mẫu 1, 5
-Xã Mẫu 2</textarea>
-<button id="go">Tra cứu</button>
-<div id="msg" role="status" style="margin-top:8px;color:var(--acc)"></div>
-<div class="scroll"><table><thead><tr><th>Cần tra</th><th id="h1">Xã mới</th><th id="h2">Tờ mới</th></tr></thead><tbody id="out"></tbody></table></div>
-<button id="copy">Chép kết quả</button>
-<h2 style="font-size:1.1rem;margin:24px 0 6px">Bảng đối chiếu của địa phương</h2>
-<p>Mỗi dòng: xã cũ, tờ cũ, xã mới, tờ mới (ngăn cách bằng dấu phẩy, chấm phẩy hoặc Tab, dán được từ Excel). Dòng tiêu đề tự bỏ qua. Mặc định công cụ đọc file <b>du-lieu/to-ban-do.csv</b> trên trang. Dán hoặc chọn file ở đây chỉ để thử trên máy bạn.</p>
+<div class="lab">Chiều tra cứu</div>
+<div class="seg" role="tablist"><button role="tab" id="t1">Cũ sang Mới</button><button role="tab" id="t2">Mới sang Cũ</button></div>
+<div class="lab" id="xalab">Nhập Xã cũ</div>
+<div class="cb"><input id="xa" list="dlx" placeholder="Chọn hoặc gõ tên xã" autocomplete="off" aria-labelledby="xalab"><button type="button" class="clr" id="xclr" aria-label="Xóa xã">✕</button><button type="button" class="car" id="xcar" aria-label="Mở danh sách xã">▾</button></div>
+<datalist id="dlx"></datalist>
+<div class="lab" id="tolab">Nhập Tờ cũ</div>
+<div class="cb"><input id="to" list="dlt" placeholder="Chọn hoặc gõ số tờ" autocomplete="off" inputmode="decimal" aria-labelledby="tolab"><button type="button" class="clr" id="tclr" aria-label="Xóa số tờ">✕</button><button type="button" class="car" id="tcar" aria-label="Mở danh sách số tờ">▾</button></div>
+<datalist id="dlt"></datalist>
+<div id="msg" role="status"></div>
+<div class="lab">Xã</div>
+<div class="ro" id="oxa" aria-live="polite"></div>
+<div class="lab">Tờ</div>
+<div class="ro" id="oto" aria-live="polite"></div>
+<details>
+<summary>Dữ liệu đối chiếu</summary>
+<p id="info" style="color:var(--mute)">Đang tải dữ liệu...</p>
+<p>Công cụ đọc file <b>du-lieu/to-ban-do.csv</b> trên trang. Bạn có thể chọn file khác để thử trên máy mình (chỉ dùng lần này).</p>
 <input type="file" id="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Chọn file bảng đối chiếu">
-<textarea id="map" spellcheck="false" style="min-height:160px">Xã Mẫu 1, 5, Xã Mới X, 12
-Xã Mẫu 1, 6, Xã Mới X, 13
-Xã Mẫu 2, 1, Xã Mới X, 20
-Xã Mẫu 2, 2, Xã Mới Y, 3
-Xã Mẫu 2, 2, Xã Mới X, 21</textarea>
-<div class="row"><div><button id="save">Lưu bảng dán</button></div><div><button id="clear">Dùng lại dữ liệu của trang</button></div></div>
-<div id="info" style="margin-top:8px;color:var(--mute)"></div>
-<small>Dữ liệu đối chiếu do cơ quan đăng ký đất đai hoặc sở nông nghiệp và môi trường của địa phương ban hành, mỗi nơi một cách đánh số lại. Công cụ này chỉ tra trong bảng bạn cung cấp, không tự suy ra số tờ. Hãy xác nhận kết quả với văn phòng đăng ký đất đai trước khi dùng cho hồ sơ pháp lý.</small>
+<button id="reload">Dùng lại dữ liệu của trang</button>
+</details>
+<small>Dữ liệu đối chiếu do cơ quan đăng ký đất đai hoặc sở nông nghiệp và môi trường của địa phương ban hành. Công cụ chỉ tra trong bảng dữ liệu, không tự suy ra số tờ. Hãy xác nhận kết quả với văn phòng đăng ký đất đai trước khi dùng cho hồ sơ pháp lý.</small>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const DATA_FILE="du-lieu/to-ban-do.csv";
-const rev=()=>$("dir").value==="r";
+let rev=false,rows=[],lastXa="";
 const norm=t=>String(t).toLowerCase().replace(/\s+/g," ").trim();
 const bare=t=>norm(t).replace(/^(xã|phường|thị trấn|tt\.?|p\.?|x\.?|đặc khu)\s+/,"");
-const sheet=t=>{t=norm(t).replace(/^(tờ|to|số)\s*(bản đồ)?\s*(số)?\s*/,"").replace(/\s+/g,"");return/^\d+$/.test(t)?String(+t):t};
+const sheet=t=>{t=norm(t).replace(/^(tờ|to|số)\s*(bản đồ)?\s*(số)?\s*/,"").replace(/\s+/g,"").replace(",",".");return/^\d+$/.test(t)?String(+t):t};
 const split=l=>l.split(/[\t;,]/).map(v=>v.trim());
-const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):v===null?localStorage.removeItem(k):(localStorage.setItem(k,v),true)}catch(e){return false}};
-let rows=[],idx={},lastTsv="";
+const D=()=>rev?{c:"nc",s:"ns",oc:"oc",os:"os"}:{c:"oc",s:"os",oc:"nc",os:"ns"};
 function setRows(text,source){
   rows=[];let skip=0;
   text.split(/\r?\n/).forEach(l=>{
@@ -51,80 +67,68 @@ function setRows(text,source){
     if(f.length<4||!/\d/.test(f[1])||!/\d/.test(f[3])){skip++;return}
     rows.push({oc:f[0],os:f[1],nc:f[2],ns:f[3]});
   });
-  idx={};
-  for(const d of ["oc","nc"]){
-    const full=new Map(),b=new Map();
-    rows.forEach(r=>{
-      for(const [m,k] of [[full,norm(r[d])],[b,bare(r[d])]]){if(!m.has(k))m.set(k,[]);m.get(k).push(r)}
-    });
-    idx[d]={full,b};
-  }
-  $("info").textContent=source+": "+rows.length+" dòng đối chiếu"+(skip?", bỏ qua "+skip+" dòng không đọc được (hoặc tiêu đề)":"")+".";
+  $("info").textContent=source+": "+rows.length+" dòng đối chiếu"+(skip?", bỏ qua "+skip+" dòng tiêu đề hoặc không đọc được":"")+".";
+  reset();
 }
-function look(commune,sh){
-  const d=rev()?"nc":"oc",sk=rev()?"ns":"os",x=idx[d];
-  let base=x.full.get(norm(commune));
-  if(!base){
-    const b=x.b.get(bare(commune))||[];
-    if(new Set(b.map(r=>norm(r[d]))).size===1)base=b;
-  }
-  base=base||[];
-  return sh===""?base:base.filter(r=>sheet(r[sk])===sheet(sh));
+const options=(dl,vals)=>{dl.textContent="";vals.forEach(v=>{const o=document.createElement("option");o.value=v;dl.appendChild(o)})};
+function communes(){const d=D();return[...new Set(rows.map(r=>r[d.c]))].sort((a,b)=>a.localeCompare(b,"vi"))}
+function validXa(){
+  const v=$("xa").value,all=communes();
+  let m=all.filter(n=>norm(n)===norm(v));
+  if(!m.length&&v.trim()){const b=all.filter(n=>bare(n)===bare(v));if(b.length===1)m=b}
+  return m[0]||null;
 }
-function run(){
-  $("out").textContent="";$("msg").textContent="";
-  const miss=[],tsv=[[$("h1").textContent,$("h2").textContent].join("\t")];
-  $("q").value.split(/\r?\n/).forEach((l,i)=>{
-    if(!l.trim())return;
-    const f=split(l.trim()),m=look(f[0],f[1]||"");
-    if(!m.length)miss.push(i+1);
-    (m.length?m:[null]).forEach((r,j)=>{
-      const tr=$("out").insertRow();
-      const res=r?(rev()?[r.oc,r.os]:[r.nc,r.ns]):["Không có trong bảng",""];
-      [j===0?l.trim():"",res[0],res[1]].forEach(v=>tr.insertCell().textContent=v);
-      if(r)tsv.push([l.trim(),res[0],res[1]].join("\t"));
-    });
-  });
-  lastTsv=tsv.join("\n");
-  if(!rows.length)$("msg").textContent="Chưa có bảng đối chiếu hợp lệ.";
-  else if(miss.length)$("msg").textContent="Không tìm thấy dòng "+miss.join(", ")+". Kiểm tra lại tên xã và số tờ.";
+function fillSheets(){
+  const d=D(),xa=validXa();
+  options($("dlt"),xa?[...new Set(rows.filter(r=>r[d.c]===xa).map(r=>r[d.s]))]:[]);
+}
+function show(el,lines){el.textContent="";lines.forEach(t=>{const p=document.createElement("div");p.textContent=t;el.appendChild(p)})}
+function update(){
+  const d=D(),xa=validXa(),to=$("to").value.trim();
+  show($("oxa"),[]);show($("oto"),[]);$("msg").textContent="";
+  if(xa!==lastXa){lastXa=xa;fillSheets()}
+  if(!rows.length){$("msg").textContent="Chưa có dữ liệu đối chiếu.";return}
+  if(!xa||!to){if($("xa").value.trim()&&!xa)$("msg").textContent="Không tìm thấy xã này trong danh sách.";return}
+  const m=rows.filter(r=>r[d.c]===xa&&sheet(r[d.s])===sheet(to));
+  if(!m.length){$("msg").textContent="Không có tờ "+to+" của "+xa+" trong bảng đối chiếu.";return}
+  show($("oxa"),m.map(r=>r[d.oc]));show($("oto"),m.map(r=>r[d.os]));
+  if(m.length>1)$("msg").textContent="Tờ này ứng với "+m.length+" kết quả, mỗi dòng ở trên là một kết quả.";
+}
+function reset(){
+  lastXa="\0";
+  options($("dlx"),communes());
+  $("xa").value="";$("to").value="";update();
+}
+function tab(){
+  rev=location.hash==="#moi-sang-cu";
+  $("t1").setAttribute("aria-selected",!rev);$("t2").setAttribute("aria-selected",rev);
+  $("xalab").textContent=rev?"Nhập Xã mới":"Nhập Xã cũ";
+  $("tolab").textContent=rev?"Nhập Tờ mới":"Nhập Tờ cũ";
+  reset();
 }
 async function useSite(){
   try{
     const r=await fetch(DATA_FILE,{cache:"no-cache"});
     if(!r.ok)throw 0;
-    setRows(await r.text(),"Dữ liệu của trang ("+DATA_FILE+")");
-    $("map").value="";
+    setRows(await r.text(),"Dữ liệu của trang");
   }catch(e){
-    setRows($("map").value,"Chưa có file "+DATA_FILE+", đang dùng dữ liệu mẫu");
+    rows=[];reset();
+    $("info").textContent="Chưa tải được "+DATA_FILE+". Hãy chọn file CSV bên dưới, hoặc kiểm tra file đã được tải lên GitHub chưa.";
   }
-  run();
 }
-$("dir").onchange=()=>{
-  const v=rev();
-  $("qlab").textContent=v?"Cần tra (mỗi dòng: xã mới, tờ mới)":"Cần tra (mỗi dòng: xã cũ, tờ cũ)";
-  $("h1").textContent=v?"Xã cũ":"Xã mới";$("h2").textContent=v?"Tờ cũ":"Tờ mới";
-  $("q").value=v?"Xã Mới X, 12\nXã Mới Y":"Xã Mẫu 1, 5\nXã Mẫu 2";
-  run();
-};
-$("go").onclick=run;
-$("save").onclick=()=>{
-  setRows($("map").value,"Bảng bạn dán");
-  const ok=store("tobd",$("map").value);
-  $("info").textContent+=ok?" Đã lưu trong trình duyệt này.":" Không lưu được (dữ liệu quá lớn), sẽ mất khi tải lại trang.";
-  run();
-};
-$("clear").onclick=()=>{store("tobd",null);useSite()};
-$("file").onchange=async()=>{
-  const f=$("file").files[0];
-  if(f){setRows(await f.text(),"File "+f.name+" (chỉ dùng lần này)");run()}
-};
-$("copy").onclick=async()=>{
-  try{await navigator.clipboard.writeText(lastTsv);$("msg").textContent="Đã chép kết quả."}
-  catch(e){$("msg").textContent="Trình duyệt không cho chép tự động."}
-};
-const saved=store("tobd");
-if(saved){$("map").value=saved;setRows(saved,"Bảng đã lưu trong trình duyệt");run()}else useSite();
+const open=el=>{el.focus();try{el.showPicker&&el.showPicker()}catch(e){}};
+$("t1").onclick=()=>{location.hash="cu-sang-moi"};
+$("t2").onclick=()=>{location.hash="moi-sang-cu"};
+addEventListener("hashchange",tab);
+$("xa").oninput=()=>{const was=lastXa;update();if(lastXa!==was)$("to").value="",update()};
+$("to").oninput=update;
+$("xclr").onclick=()=>{$("xa").value="";$("to").value="";update();$("xa").focus()};
+$("tclr").onclick=()=>{$("to").value="";update();$("to").focus()};
+$("xcar").onclick=()=>{$("xa").value="";$("to").value="";update();open($("xa"))};
+$("tcar").onclick=()=>{$("to").value="";update();open($("to"))};
+$("file").onchange=async()=>{const f=$("file").files[0];if(f)setRows(await f.text(),"File "+f.name+" (chỉ dùng lần này)")};
+$("reload").onclick=useSite;
+tab();useSite();
 </script>
 </body>
 </html>
