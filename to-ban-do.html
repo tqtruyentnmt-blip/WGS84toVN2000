@@ -18,6 +18,8 @@ main{--blue:#3b82d6}
 .cb input::-webkit-calendar-picker-indicator{display:none!important}
 .cb button{position:absolute;top:0;height:54px;margin:0;width:40px;padding:0;background:none;border:0;color:var(--mute);font-size:1.1rem;line-height:1}
 .cb .clr{right:38px}.cb .car{right:0}
+.sel{height:54px;padding:0 44px 0 18px;border-radius:4px;appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='%2352685f'%3E%3Cpath d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 18px center}
+.sel:focus{outline:none;border:2px solid var(--ink);padding-left:17px}
 .ro{min-height:46px;padding:11px 14px;border:1px solid var(--line);border-radius:4px;background:color-mix(in srgb,var(--card) 60%,transparent);color:var(--ink)}
 .ro:empty::before{content:"—";color:var(--mute)}
 #msg{margin-top:12px;color:var(--acc)}
@@ -31,8 +33,7 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600}
 <div class="lab">Chiều tra cứu</div>
 <div class="seg" role="tablist"><button role="tab" id="t1">Cũ sang Mới</button><button role="tab" id="t2">Mới sang Cũ</button></div>
 <div class="lab" id="xalab">Nhập Xã cũ</div>
-<div class="cb"><input id="xa" list="dlx" placeholder="Chọn hoặc gõ tên xã" autocomplete="off" aria-labelledby="xalab"><button type="button" class="clr" id="xclr" aria-label="Xóa xã">✕</button><button type="button" class="car" id="xcar" aria-label="Mở danh sách xã">▾</button></div>
-<datalist id="dlx"></datalist>
+<select id="xa" class="sel" aria-labelledby="xalab"></select>
 <div class="lab" id="tolab">Nhập Tờ cũ</div>
 <div class="cb"><input id="to" list="dlt" placeholder="Chọn hoặc gõ số tờ" autocomplete="off" inputmode="decimal" aria-labelledby="tolab"><button type="button" class="clr" id="tclr" aria-label="Xóa số tờ">✕</button><button type="button" class="car" id="tcar" aria-label="Mở danh sách số tờ">▾</button></div>
 <datalist id="dlt"></datalist>
@@ -72,12 +73,7 @@ function setRows(text,source){
 }
 const options=(dl,vals)=>{dl.textContent="";vals.forEach(v=>{const o=document.createElement("option");o.value=v;dl.appendChild(o)})};
 function communes(){const d=D();return[...new Set(rows.map(r=>r[d.c]))].sort((a,b)=>a.localeCompare(b,"vi"))}
-function validXa(){
-  const v=$("xa").value,all=communes();
-  let m=all.filter(n=>norm(n)===norm(v));
-  if(!m.length&&v.trim()){const b=all.filter(n=>bare(n)===bare(v));if(b.length===1)m=b}
-  return m[0]||null;
-}
+function validXa(){return $("xa").value||null}
 function fillSheets(){
   const d=D(),xa=validXa();
   options($("dlt"),xa?[...new Set(rows.filter(r=>r[d.c]===xa).map(r=>r[d.s]))]:[]);
@@ -88,7 +84,7 @@ function update(){
   show($("oxa"),[]);show($("oto"),[]);$("msg").textContent="";
   if(xa!==lastXa){lastXa=xa;fillSheets()}
   if(!rows.length){$("msg").textContent="Chưa có dữ liệu đối chiếu.";return}
-  if(!xa||!to){if($("xa").value.trim()&&!xa)$("msg").textContent="Không tìm thấy xã này trong danh sách.";return}
+  if(!xa||!to){return}
   const m=rows.filter(r=>r[d.c]===xa&&sheet(r[d.s])===sheet(to));
   if(!m.length){$("msg").textContent="Không có tờ "+to+" của "+xa+" trong bảng đối chiếu.";return}
   show($("oxa"),m.map(r=>r[d.oc]));show($("oto"),m.map(r=>r[d.os]));
@@ -96,8 +92,10 @@ function update(){
 }
 function reset(){
   lastXa="\0";
-  options($("dlx"),communes());
-  $("xa").value="";$("to").value="";update();
+  const x=$("xa");x.textContent="";
+  const ph=new Option(rows.length?(rev?"Chọn xã mới":"Chọn xã cũ"):"Chưa có dữ liệu","");x.add(ph);
+  communes().forEach(n=>x.add(new Option(n,n)));
+  x.value="";$("to").value="";update();
 }
 function tab(){
   rev=location.hash==="#moi-sang-cu";
@@ -120,11 +118,10 @@ const open=el=>{el.focus();try{el.showPicker&&el.showPicker()}catch(e){}};
 $("t1").onclick=()=>{location.hash="cu-sang-moi"};
 $("t2").onclick=()=>{location.hash="moi-sang-cu"};
 addEventListener("hashchange",tab);
-$("xa").oninput=()=>{const was=lastXa;update();if(lastXa!==was)$("to").value="",update()};
+$("xa").onchange=()=>{$("to").value="";update()};
 $("to").oninput=update;
-$("xclr").onclick=()=>{$("xa").value="";$("to").value="";update();$("xa").focus()};
+$("to").onclick=$("to").onfocus=()=>{if(validXa()&&!$("to").value)open($("to"))};
 $("tclr").onclick=()=>{$("to").value="";update();$("to").focus()};
-$("xcar").onclick=()=>{$("xa").value="";$("to").value="";update();open($("xa"))};
 $("tcar").onclick=()=>{$("to").value="";update();open($("to"))};
 $("file").onchange=async()=>{const f=$("file").files[0];if(f)setRows(await f.text(),"File "+f.name+" (chỉ dùng lần này)")};
 $("reload").onclick=useSite;
